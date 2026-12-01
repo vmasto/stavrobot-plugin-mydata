@@ -117,7 +117,22 @@ VAT_CATEGORIES = {
     "10": "4%",
 }
 
-DOC_METHODS = {"issued": "RequestTransmittedDocs", "received": "RequestDocs"}
+# issued and recorded both come from what this account transmitted; recorded are the
+# receiver-side documents (types 13.x to 17.x) the owner books for their own expenses.
+DOC_METHODS = {"issued": "RequestTransmittedDocs", "recorded": "RequestTransmittedDocs", "received": "RequestDocs"}
+DIRECTIONS = ("issued", "received", "recorded")
+RECEIVER_TYPE_PREFIXES = ("13.", "14.", "15.", "16.", "17.")
+
+
+def is_receiver_type(invoice_type: str | None) -> bool:
+    """Types the receiver transmits for its own expenses (spec table 8.1, B1/B2 and entity records)."""
+    return bool(invoice_type) and invoice_type.startswith(RECEIVER_TYPE_PREFIXES)
+
+
+def direction_of(method_direction: str, invoice_type: str | None) -> str:
+    if method_direction == "received":
+        return "received"
+    return "recorded" if is_receiver_type(invoice_type) else "issued"
 BOOK_METHODS = {"income": "RequestMyIncome", "expenses": "RequestMyExpenses"}
 
 
@@ -258,7 +273,9 @@ def get_xml(method: str, query: dict) -> ET.Element:
         # Accountants and company representatives read another ΑΦΜ's books this way.
         query["entityVatNumber"] = entity_vat
     url = f"{BASE_URL}/{method}?{urllib.parse.urlencode(query)}"
-    headers = {"aade-user-id": user_id, "Ocp-Apim-Subscription-Key": key, "Accept": "application/xml"}
+    # No Accept header: with "Accept: application/xml" myDATA wraps its XML as escaped text
+    # inside a Microsoft <string> element.
+    headers = {"aade-user-id": user_id, "Ocp-Apim-Subscription-Key": key}
     request = urllib.request.Request(url, headers=headers, method="GET")
     try:
         with _opener.open(request, timeout=REQUEST_TIMEOUT) as response:
@@ -271,7 +288,12 @@ def get_xml(method: str, query: dict) -> ET.Element:
                 "TAXISnet one) and subscription_key on /settings/plugins."
             ) from None
         if error.code == 429:
-            raise ToolError("myDATA is rate limiting this account. Try again in a minute.") from None
+            # The body is JSON such as {"message": "Rate limit is exceeded. Try again in 192 seconds."}.
+            wait = re.search(r"Try again in (\d+) seconds", text)
+            after = f"{wait.group(1)} seconds" if wait else "a few minutes"
+            raise ToolError(
+                f"myDATA is rate limiting this account. Try again in {after}, and avoid repeating calls."
+            ) from None
         detail = text
         try:
             detail = "; ".join(_error_messages(ET.fromstring(text))) or text
@@ -285,6 +307,8 @@ def get_xml(method: str, query: dict) -> ET.Element:
         raise ToolError("myDATA's answer is too large. Use a shorter date range.")
     try:
         root = ET.fromstring(body)
+        if local(root.tag) == "string" and root.text and root.text.lstrip().startswith("<"):
+            root = ET.fromstring(root.text.strip().encode())
     except ET.ParseError:
         raise ToolError(f"myDATA answered with something that is not XML: {body[:200]!r}") from None
     if local(root.tag) == "ResponseDoc":
@@ -385,11 +409,17 @@ def _party(element: ET.Element | None) -> dict | None:
     )
 
 
+def line_text(row: ET.Element) -> str | None:
+    """A line's description. Issuers fill itemDescr or the free-text lineComments, or neither."""
+    parts = [child_text(row, "itemDescr"), child_text(row, "lineComments")]
+    return " / ".join(dict.fromkeys(p for p in parts if p)) or None
+
+
 def parse_invoice(element: ET.Element, with_lines: bool) -> dict:
     header = child(element, "invoiceHeader")
     summary = child(element, "invoiceSummary")
     invoice_type = child_text(header, "invoiceType")
-    descriptions = [child_text(row, "itemDescr") for row in children(element, "invoiceDetails")]
+    descriptions = [line_text(row) for row in children(element, "invoiceDetails")]
     descriptions = [d for d in descriptions if d]
     data = {
         "mark": child_text(element, "mark"),
@@ -433,7 +463,7 @@ def parse_invoice(element: ET.Element, with_lines: bool) -> dict:
             drop_empty(
                 {
                     "line": child_text(row, "lineNumber"),
-                    "description": child_text(row, "itemDescr"),
+                    "description": line_text(row),
                     "quantity": number(child_text(row, "quantity")),
                     "net": number(child_text(row, "netValue")),
                     "vat_rate": VAT_CATEGORIES.get(child_text(row, "vatCategory") or "", child_text(row, "vatCategory")),

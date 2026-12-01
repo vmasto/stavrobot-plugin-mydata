@@ -66,6 +66,15 @@ PAGE_2 = f"""<?xml version="1.0" encoding="utf-8"?>
     {invoice_xml(400000000000103, "2026-05-10", "2.1", "800000001", "300.00", "72.00", "372.00")}
     {invoice_xml(400000000000104, "2026-05-11", "5.2", "800000001", "100.00", "24.00", "124.00")}
     {invoice_xml(400000000000105, "2026-02-01", "2.2", "DE12345678", "2000.00", "0.00", "2000.00")}
+    <invoice>
+      <mark>400000000000106</mark>
+      <issuer><vatNumber>812871812</vatNumber><country>DE</country><branch>0</branch><name>Hetzner Online GmbH</name></issuer>
+      <counterpart><vatNumber>123456789</vatNumber><country>GR</country><branch>0</branch></counterpart>
+      <invoiceHeader><series>X</series><aa>9</aa><issueDate>2026-05-20</issueDate><invoiceType>14.3</invoiceType>
+        <currency>EUR</currency></invoiceHeader>
+      <invoiceDetails><lineNumber>1</lineNumber><netValue>19.33</netValue><vatCategory>1</vatCategory><vatAmount>4.64</vatAmount></invoiceDetails>
+      <invoiceSummary><totalNetValue>19.33</totalNetValue><totalVatAmount>4.64</totalVatAmount><totalGrossValue>23.97</totalGrossValue></invoiceSummary>
+    </invoice>
   </invoicesDoc>
   <cancelledInvoicesDoc>
     <cancelledInvoice><invoiceMark>400000000000105</invoiceMark><cancellationMark>400000000000199</cancellationMark>
@@ -112,6 +121,8 @@ class FakeApi(BaseHTTPRequestHandler):
             return self.answer(401, '{"statusCode": 401, "message": "Access denied"}')
         if query.get("dateFrom") == "01/01/1999":
             return self.answer(200, ERROR_DOC)
+        if query.get("dateFrom") == "03/03/1999":
+            return self.answer(429, '{ "statusCode": 429, "message": "Rate limit is exceeded. Try again in 192 seconds." }')
         if query.get("dateFrom") == "02/02/1999":
             return self.answer(302, "", location="http://example.com/")
         if method in ("RequestTransmittedDocs", "RequestDocs"):
@@ -125,6 +136,10 @@ class FakeApi(BaseHTTPRequestHandler):
                 return self.answer(200, f'<RequestedDoc {NS}></RequestedDoc>')
             return self.answer(200, PAGE_2 if query.get("nextPartitionKey") == "P2" else PAGE_1)
         if method in ("RequestMyIncome", "RequestMyExpenses"):
+            FakeApi.accept = self.headers.get("Accept")
+            if query.get("dateFrom") == "04/04/1999":
+                wrapped = BOOK.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                return self.answer(200, f'<string xmlns="http://schemas.microsoft.com/2003/10/Serialization/">{wrapped}</string>')
             return self.answer(200, BOOK)
         return self.answer(404, "not found")
 
@@ -229,6 +244,29 @@ class MydataTests(unittest.TestCase):
         self.assertEqual(FakeApi.requests[0][0], "RequestDocs")
         self.assertEqual(result["count"], 0)
 
+    def test_issued_leaves_out_recorded_expenses(self):
+        result = self.call("invoices", {"date_from": "2026-01-01", "date_to": "2026-12-31"})
+        self.assertNotIn("400000000000106", [i["mark"] for i in result["invoices"]])
+
+    def test_recorded_lists_self_booked_expenses_with_supplier(self):
+        result = self.call("invoices", {"direction": "recorded", "date_from": "2026-01-01", "date_to": "2026-12-31"})
+        self.assertEqual(FakeApi.requests[0][0], "RequestTransmittedDocs")
+        self.assertEqual([i["mark"] for i in result["invoices"]], ["400000000000106"])
+        self.assertEqual(result["invoices"][0]["supplier"]["name"], "Hetzner Online GmbH")
+        self.assertNotIn("client", result["invoices"][0])
+        self.assertEqual(result["totals"]["EUR"]["gross"], 23.97)
+
+    def test_type_in_wrong_direction_is_explained(self):
+        with self.assertRaises(md.ToolError) as caught:
+            self.call("invoices", {"invoice_type": "14.3"})
+        self.assertIn("direction recorded", str(caught.exception))
+        self.assertEqual(FakeApi.requests, [])
+
+    def test_invoice_labels_recorded_document(self):
+        result = self.call("invoice", {"mark": "400000000000106"})
+        self.assertEqual(result["direction"], "recorded")
+        self.assertEqual(result["issuer"]["name"], "Hetzner Online GmbH")
+
     def test_invoices_rejects_bad_params(self):
         for params in (
             {"date_from": "1/1/2026"},
@@ -261,7 +299,7 @@ class MydataTests(unittest.TestCase):
         with self.assertRaises(md.ToolError) as caught:
             self.call("invoice", {"mark": "5"})
         self.assertEqual([r[0] for r in FakeApi.requests], ["RequestTransmittedDocs", "RequestDocs"])
-        self.assertIn("issued or received", str(caught.exception))
+        self.assertIn("No document with ΜΑΡΚ 5", str(caught.exception))
 
     def test_invoice_rejects_bad_mark(self):
         for mark in ("", "abc", "0", None):
@@ -278,6 +316,14 @@ class MydataTests(unittest.TestCase):
         self.assertEqual(result["totals"], {"net": 1800.0, "vat": 432.0, "withheld": 200.0, "gross": 2232.0, "count": 4})
         self.assertEqual([g["month"] for g in result["groups"]], ["2026-04", "2026-03"])
         self.assertEqual(result["groups"][1]["gross"], 1612.0)
+
+    def test_totals_sends_no_accept_header(self):
+        self.call("totals", {})
+        self.assertNotEqual(FakeApi.accept, "application/xml")
+
+    def test_totals_unwraps_string_envelope(self):
+        result = self.call("totals", {"date_from": "1999-04-04", "date_to": "1999-04-05"})
+        self.assertEqual(result["totals"]["count"], 4)
 
     def test_totals_by_counterpart_and_expenses(self):
         result = self.call("totals", {"kind": "expenses", "group_by": "counterpart", "counterpart_vat": "800000001"})
@@ -316,6 +362,16 @@ class MydataTests(unittest.TestCase):
         with self.assertRaises(md.ToolError) as caught:
             self.call("totals", {"date_from": "1999-01-01", "date_to": "1999-01-02"})
         self.assertIn("Wrong date format (code 101)", str(caught.exception))
+
+    def test_rate_limit_says_how_long(self):
+        with self.assertRaises(md.ToolError) as caught:
+            self.call("totals", {"date_from": "1999-03-03", "date_to": "1999-03-04"})
+        self.assertIn("Try again in 192 seconds", str(caught.exception))
+
+    def test_line_comments_are_descriptions(self):
+        import xml.etree.ElementTree as ET
+        row = ET.fromstring("<invoiceDetails><lineNumber>1</lineNumber><lineComments>Hosting 03/2024</lineComments></invoiceDetails>")
+        self.assertEqual(md.line_text(row), "Hosting 03/2024")
 
     def test_redirect_is_not_followed(self):
         with self.assertRaises(md.ToolError) as caught:

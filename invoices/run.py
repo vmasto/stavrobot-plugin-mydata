@@ -17,10 +17,13 @@ MAX_LIMIT = 200
 
 def main(params: dict) -> dict:
     md.check_params(params, KNOWN)
-    direction = md.parse_choice(params.get("direction"), "direction", ("issued", "received"), "issued")
+    direction = md.parse_choice(params.get("direction"), "direction", md.DIRECTIONS, "issued")
     date_from, date_to = md.date_range(params)
     counterpart_vat = md.parse_vat(params.get("counterpart_vat"))
     invoice_type = md.parse_invoice_type(params.get("invoice_type"))
+    if invoice_type and direction != "received" and md.direction_of(direction, invoice_type) != direction:
+        right = md.direction_of(direction, invoice_type)
+        raise md.ToolError(f"Type {invoice_type} documents are listed with direction {right}, not {direction}.")
     limit = params.get("limit", DEFAULT_LIMIT)
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= MAX_LIMIT:
         raise md.ToolError(f"limit must be a whole number from 1 to {MAX_LIMIT}.")
@@ -33,10 +36,12 @@ def main(params: dict) -> dict:
     }
     invoices, _, complete = md.fetch_invoices(direction, query, with_lines=False)
 
-    # The other party: the client for issued invoices, the supplier for received ones.
+    # The other party: the client for issued invoices, the supplier otherwise.
     own_side, other_side = ("issuer", "counterpart") if direction == "issued" else ("counterpart", "issuer")
     rows = []
     for invoice in invoices:
+        if md.direction_of(direction, invoice.get("type")) != direction:
+            continue
         invoice.pop(own_side, None)
         party = invoice.pop(other_side, None)
         if party:

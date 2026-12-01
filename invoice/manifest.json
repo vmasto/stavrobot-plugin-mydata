@@ -1,9 +1,15 @@
 {
   "name": "invoice",
-  "description": "One invoice in full, by its ΜΑΡΚ (mark): header, issuer and counterpart, every line (description, quantity, net, VAT rate and amount, VAT exemption code), totals, payment methods, cancellation, correlated invoices for credit notes, and qr_url (AADE's public page for the invoice). Searches the owner's issued invoices, then received ones, unless direction is given.",
+  "description": "One invoice in full, by its ΜΑΡΚ (mark): header, issuer and counterpart, every line (description, quantity, net, VAT rate and amount, VAT exemption code), totals, payment methods, cancellation, correlated invoices for credit notes, and qr_url (AADE's public page for the invoice). Searches the documents the owner's account transmitted (issued or recorded), then the ones issued to the owner, unless direction is given. Each call costs myDATA requests, which are rate limited.",
   "entrypoint": "run.py",
   "parameters": {
-    "mark": {"type": "string", "description": "The invoice's ΜΑΡΚ, digits only."},
-    "direction": {"type": "string", "description": "issued or received. Default: try both."}
+    "mark": {
+      "type": "string",
+      "description": "The invoice's ΜΑΡΚ, digits only."
+    },
+    "direction": {
+      "type": "string",
+      "description": "issued, recorded or received. Default: try both sources."
+    }
   }
 }

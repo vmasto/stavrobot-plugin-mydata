@@ -14,10 +14,13 @@ KNOWN = {"mark", "direction"}
 
 
 def find(direction: str, mark: int) -> dict | None:
-    # RequestDocs returns marks greater than `mark` and at most `maxMark`.
+    # The Request*Docs methods return marks greater than `mark` and at most `maxMark`.
     query = {"mark": str(mark - 1), "maxMark": str(mark)}
     invoices, _, _ = md.fetch_invoices(direction, query, with_lines=True)
-    return next((i for i in invoices if i.get("mark") == str(mark)), None)
+    invoice = next((i for i in invoices if i.get("mark") == str(mark)), None)
+    if invoice:
+        invoice["direction"] = md.direction_of(direction, invoice.get("type"))
+    return invoice
 
 
 def main(params: dict) -> dict:
@@ -26,15 +29,19 @@ def main(params: dict) -> dict:
     if mark < 1:
         raise md.ToolError("mark must be the invoice's ΜΑΡΚ, digits only.")
     if params.get("direction"):
-        directions = [md.parse_choice(params["direction"], "direction", ("issued", "received"), "issued")]
+        direction = md.parse_choice(params["direction"], "direction", md.DIRECTIONS, "issued")
+        # issued and recorded are one myDATA call: what this account transmitted.
+        searches = ["received" if direction == "received" else "issued"]
     else:
-        directions = ["issued", "received"]
-    for direction in directions:
+        searches = ["issued", "received"]
+    for direction in searches:
         invoice = find(direction, mark)
         if invoice:
-            invoice["direction"] = direction
             return invoice
-    raise md.ToolError(f"No invoice with ΜΑΡΚ {mark} among the {' or '.join(directions)} invoices of this account.")
+    where = "transmitted by this account or issued to it" if len(searches) == 2 else (
+        "issued to this account" if searches == ["received"] else "transmitted by this account"
+    )
+    raise md.ToolError(f"No document with ΜΑΡΚ {mark} {where}.")
 
 
 if __name__ == "__main__":

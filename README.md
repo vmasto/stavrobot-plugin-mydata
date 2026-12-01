@@ -36,19 +36,32 @@ Set them on `/settings/plugins`.
 
 | Tool | What it returns |
 | --- | --- |
-| `invoices` | Issued (default) or received invoices between two dates, newest first, with ΜΑΡΚ, number, client or supplier ΑΦΜ, net, VAT, withheld and gross amounts, and totals that leave out cancelled invoices and subtract credit notes |
+| `invoices` | Issued (default), received or recorded documents between two dates, newest first, with ΜΑΡΚ, number, client or supplier ΑΦΜ, net, VAT, withheld and gross amounts, and totals that leave out cancelled invoices and subtract credit notes |
 | `invoice` | One invoice by ΜΑΡΚ, with every line, payment methods and AADE's public QR page |
 | `totals` | Income or expense totals as myDATA books them, grouped by month, counterpart or document type |
 
 Dates default to 1 January of the current year through today.
+
+`invoices` has three directions:
+
+- `issued`: sales invoices and receipts you issued, from any channel,
+  including the timologio app.
+- `received`: invoices other businesses issued to you.
+- `recorded`: expense documents you booked in myDATA yourself (types 13.x to
+  17.x), such as services bought from an EU supplier (14.3) or retail
+  purchases (13.1). myDATA returns these together with your issued invoices;
+  the plugin separates them by type.
 
 ## Limits
 
 - myDATA stores only the ΑΦΜ of Greek counterparts, not their names, so the
   assistant has to know which ΑΦΜ belongs to whom.
 - Line descriptions appear only when the issuer filled the optional
-  `itemDescr` field.
+  `itemDescr` or `lineComments` field.
 - myDATA has no PDF of an invoice. `qr_url` opens AADE's own view of it.
+- myDATA rate limits each account. After a handful of calls in a minute it
+  refuses requests for about three minutes, and the tools say how long to
+  wait.
 - One call reads at most 25 pages or 20 seconds of results. A longer range
   comes back marked `incomplete`; ask again with shorter dates.
 

@@ -1,0 +1,13 @@
+{
+  "name": "invoices",
+  "description": "List invoices between two dates (default: 1 January of this year to today), newest first. direction issued (default) = invoices the owner issued, from any channel, including the AADE timologio app; received = invoices others issued to the owner. Each invoice has mark (ΜΑΡΚ, its myDATA id), issue_date, type (myDATA code) and type_name, series, number, client (issued) or supplier (received) with vat (ΑΦΜ) and country, net, vat, withheld (tax withheld at source), gross, currency, description (line descriptions, when the issuer filled them), cancelled, and qr_url (AADE's public page for the invoice). Greek counterparts usually have no name: myDATA stores only their ΑΦΜ, so match ΑΦΜ to names from what the owner has told you. totals are per currency, leave out cancelled invoices and subtract credit notes (types 5.1, 5.2, 11.4). Common types: 2.1 service invoice, 2.2 service invoice to an EU business, 2.3 service invoice to a non-EU client, 1.1 sales invoice, 11.2 retail service receipt (ΑΠΥ), 5.1/5.2 credit note. Use invoice for one invoice's lines and payment methods, and totals for sums over long periods.",
+  "entrypoint": "run.py",
+  "parameters": {
+    "direction": {"type": "string", "description": "issued (default) or received."},
+    "date_from": {"type": "string", "description": "First issue date, YYYY-MM-DD. Default: 1 January of date_to's year."},
+    "date_to": {"type": "string", "description": "Last issue date, YYYY-MM-DD. Default: today."},
+    "counterpart_vat": {"type": "string", "description": "Only invoices with this client (issued) or supplier (received) ΑΦΜ / VAT number."},
+    "invoice_type": {"type": "string", "description": "Only this myDATA type code, e.g. 2.1."},
+    "limit": {"type": "integer", "description": "Most invoices to list, 1 to 200. Default 50. Totals always cover all of them."}
+  }
+}

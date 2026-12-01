@@ -1,0 +1,9 @@
+{
+  "name": "invoice",
+  "description": "One invoice in full, by its ΜΑΡΚ (mark): header, issuer and counterpart, every line (description, quantity, net, VAT rate and amount, VAT exemption code), totals, payment methods, cancellation, correlated invoices for credit notes, and qr_url (AADE's public page for the invoice). Searches the owner's issued invoices, then received ones, unless direction is given.",
+  "entrypoint": "run.py",
+  "parameters": {
+    "mark": {"type": "string", "description": "The invoice's ΜΑΡΚ, digits only."},
+    "direction": {"type": "string", "description": "issued or received. Default: try both."}
+  }
+}

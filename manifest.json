@@ -1,0 +1,16 @@
+{
+  "name": "mydata",
+  "description": "Read the owner's invoices from AADE myDATA (the Greek tax authority's e-books): invoices the owner issued, including those issued in the AADE timologio app, invoices issued to the owner, and income and expense totals.",
+  "summary": "Read issued and received invoices and income totals from AADE myDATA",
+  "instructions": "Setup:\n1. Log in with TAXISnet at https://www1.aade.gr/saadeapps2/bookkeeper-web and choose \"Φόρμα εγγραφής στο myDATA REST API\", then \"Νέα εγγραφή χρήστη\".\n2. Pick a username (Latin letters and digits) and add it. The page then shows the subscription key in the column \"Κωδικός API\".\n3. Set user_id to that username and subscription_key to that key on /settings/plugins.\n4. Ask me for this year's invoices to test it.\nThe plugin only reads. It cannot issue, change or cancel an invoice.",
+  "config": {
+    "user_id": {
+      "description": "The myDATA REST API username (not the TAXISnet username).",
+      "required": true
+    },
+    "subscription_key": {
+      "description": "The myDATA REST API subscription key (\"Κωδικός API\").",
+      "required": true
+    }
+  }
+}

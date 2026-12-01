@@ -1,0 +1,13 @@
+{
+  "name": "totals",
+  "description": "Income or expense totals as myDATA books them, between two dates (default: 1 January of this year to today), with net, vat, withheld, gross and number of documents, grouped by month (default), counterpart ΑΦΜ or document type. Faster than invoices over long periods and counts every channel. Use it for questions like 'how much did I invoice this year' or 'how much did client X pay me in 2026'. Amounts are summed as myDATA returns them; for an exact list of invoices, with cancelled ones and credit notes marked, use invoices.",
+  "entrypoint": "run.py",
+  "parameters": {
+    "kind": {"type": "string", "description": "income (default) or expenses."},
+    "date_from": {"type": "string", "description": "First issue date, YYYY-MM-DD. Default: 1 January of date_to's year."},
+    "date_to": {"type": "string", "description": "Last issue date, YYYY-MM-DD. Default: today."},
+    "counterpart_vat": {"type": "string", "description": "Only this counterpart ΑΦΜ / VAT number."},
+    "invoice_type": {"type": "string", "description": "Only this myDATA type code, e.g. 2.1."},
+    "group_by": {"type": "string", "description": "month (default), counterpart or type."}
+  }
+}

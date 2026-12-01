@@ -11,6 +11,10 @@
     "subscription_key": {
       "description": "The myDATA REST API subscription key (\"Κωδικός API\").",
       "required": true
+    },
+    "entity_vat": {
+      "description": "Only for an accountant or company representative: the ΑΦΜ whose books to read. Leave empty to read the account's own ΑΦΜ.",
+      "required": false
     }
   }
 }

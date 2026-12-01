@@ -297,6 +297,15 @@ class MydataTests(unittest.TestCase):
             self.call("invoices", {})
         self.assertIn("bookkeeper-web", str(caught.exception))
 
+    def test_entity_vat_is_sent(self):
+        self.config.write_text(json.dumps({"user_id": USER, "subscription_key": KEY, "entity_vat": "EL999999999"}))
+        self.call("totals", {})
+        self.assertEqual(FakeApi.requests[0][1]["entityVatNumber"], "999999999")
+
+    def test_no_entity_vat_by_default(self):
+        self.call("totals", {})
+        self.assertNotIn("entityVatNumber", FakeApi.requests[0][1])
+
     def test_wrong_key(self):
         self.config.write_text(json.dumps({"user_id": USER, "subscription_key": "wrong"}))
         with self.assertRaises(md.ToolError) as caught:

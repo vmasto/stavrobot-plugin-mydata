@@ -28,8 +28,9 @@ Tell Stavrobot to install `https://github.com/vmasto/stavrobot-plugin-mydata`.
 | --- | --- |
 | `user_id` | The myDATA REST API username from step 3 |
 | `subscription_key` | The "Κωδικός API" from step 4 |
+| `entity_vat` | Optional. An accountant or company representative sets the ΑΦΜ whose books to read. Leave empty for your own |
 
-Set both on `/settings/plugins`.
+Set them on `/settings/plugins`.
 
 ## Tools
 

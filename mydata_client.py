@@ -213,7 +213,8 @@ def api_date(day: dt.date) -> str:
 # --- HTTP ----------------------------------------------------------------------------
 
 
-def load_config() -> tuple[str, str]:
+def load_config() -> tuple[str, str, str | None]:
+    """user_id, subscription_key and the optional entity_vat."""
     try:
         config = json.loads(CONFIG_PATH.read_text())
     except (OSError, ValueError):
@@ -225,7 +226,8 @@ def load_config() -> tuple[str, str]:
             "The mydata plugin is not set up: set user_id and subscription_key on /settings/plugins. "
             "Both come from the myDATA REST API registration at https://www1.aade.gr/saadeapps2/bookkeeper-web."
         )
-    return user_id, key
+    entity_vat = parse_vat(config.get("entity_vat"), "entity_vat")
+    return user_id, key, entity_vat
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -250,8 +252,11 @@ def _error_messages(root: ET.Element) -> list[str]:
 
 def get_xml(method: str, query: dict) -> ET.Element:
     """GET one myDATA method and return the parsed XML root. Raises ToolError."""
-    user_id, key = load_config()
+    user_id, key, entity_vat = load_config()
     query = {k: v for k, v in query.items() if v is not None}
+    if entity_vat:
+        # Accountants and company representatives read another ΑΦΜ's books this way.
+        query["entityVatNumber"] = entity_vat
     url = f"{BASE_URL}/{method}?{urllib.parse.urlencode(query)}"
     headers = {"aade-user-id": user_id, "Ocp-Apim-Subscription-Key": key, "Accept": "application/xml"}
     request = urllib.request.Request(url, headers=headers, method="GET")
